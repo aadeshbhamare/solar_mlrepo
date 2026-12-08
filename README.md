@@ -4,6 +4,7 @@ End-to-end **Level 1** (Sales & Operations Planning + Rooftop Generation QA/EDA)
 
 **Author:** **Aadesh Bhamare** ([@aadeshbhamare](https://github.com/aadeshbhamare))  
 **Entry Type:** Individual | **Learner Unique ID:** `19894000011599300`  
+**Live Dashboard:** [https://solar1analysis.streamlit.app/](https://solar1analysis.streamlit.app/)  
 **Repository:** [https://github.com/aadeshbhamare/solar_mlrepo](https://github.com/aadeshbhamare/solar_mlrepo)
 
 ---
@@ -98,6 +99,8 @@ solar_mlrepo/
 1. **Level 1 Upload (Excel):** `Solution/Excel/SolarSmart Level 1 - 19894000011599300.xlsx`
 2. **Level 2 Upload (ZIP):** `LEVEL2/SolarSmart_Level2_19894000011599300.zip`
 3. **Interactive Power BI–Style Dashboard:**
+   - **Live App:** [https://solar1analysis.streamlit.app/](https://solar1analysis.streamlit.app/)
+   - **Run Locally:**
    ```powershell
    streamlit run Solution/Streamlit/app.py
    ```

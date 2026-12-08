@@ -77,7 +77,8 @@ solar_mlrepo/
 3. **Level 2 — Next-Day ML Prediction:**
    - Open `Solution/Level2/SolarSmart Next Day Prediction Starter.ipynb` (trains **one** `LinearRegression` on `1,056` pairs for target days `<= 90`, achieving **MAE = 2.65 kWh** on `354` holdout rows vs. **4.05 kWh** persistence baseline, and predicts Day 121 across all 12 sites with input validation and out-of-range cautions such as `RJ02` at `91.3%` cloud forecast).
    - Ready-to-upload ZIP for the Level 2 TrainerCentral activity: `LEVEL2/SolarSmart_Level2_19894000011599300.zip`.
-4. **Interactive Streamlit Dashboard (Optional Portfolio App):**
+4. **Interactive Power BI–Style Streamlit Dashboard (Optional Portfolio App):**
+   - `Solution/Streamlit/app.py` (4 interactive tabs with Plotly charts, sidebar slicers, KPI ribbon, Rooftop QA & EDA, and Day-Ahead ML Simulator):
    ```powershell
    streamlit run Solution/Streamlit/app.py
    ```

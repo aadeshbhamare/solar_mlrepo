@@ -1,6 +1,6 @@
-# SolarSmart India — Level 1 Solution Repository
+# SolarSmart India — Level 1 & Level 2 Solution Repository
 
-Level 1 Sales & Operations Planning and Rooftop Generation Analysis for the **SolarSmart India — National Solar Energy Innovation Hackathon**.
+Sales & Operations Planning, Rooftop Generation Analysis (**Level 1**), and Next-Day Rooftop Energy Prediction (**Level 2**) for the **SolarSmart India — National Solar Energy Innovation Hackathon**.
 
 **Author:** **Aadesh Bhamare** ([@aadeshbhamare](https://github.com/aadeshbhamare))  
 **Entry Type:** Individual  
@@ -13,51 +13,67 @@ Level 1 Sales & Operations Planning and Rooftop Generation Analysis for the **So
 solar_mlrepo/
 ├── README.md
 ├── .gitignore
-├── Problem_Statement/                      # All supplied problem guides, raw data & starters
-│   ├── docs/
-│   │   ├── SolarSmart Challenge Brief.docx
-│   │   ├── Solar Data Guide.docx
-│   │   ├── Checking Your Solar Data.docx
-│   │   └── How to Open and Submit Your Project.docx
-│   ├── data/
+├── Problem_Statement/                                  # Official problem files, raw data & starters
+│   ├── docs/                                           # Level 1 Word guides
+│   ├── data/                                           # Level 1 raw CSV datasets
+│   ├── starter/                                        # Level 1 untouched starters
+│   └── Level2/                                         # Level 2 raw CSVs, requirements & starter
+│       ├── Next Day Solar Inputs.csv
+│       ├── Rooftop Solar Generation Data.csv
+│       ├── requirements.txt
+│       └── SolarSmart Next Day Prediction Starter.ipynb
+├── Solution/
+│   ├── Excel/
+│   │   └── SolarSmart Level 1 - 19894000011599300.xlsx # Ready-to-upload Level 1 Excel workbook
+│   ├── Python/                                         # Level 1 Python alternative
+│   │   ├── SolarSmart Dashboard Starter.ipynb
 │   │   ├── Solar Market and Sales Data.csv
 │   │   └── Rooftop Solar Generation Data.csv
-│   └── starter/
-│       ├── SolarSmart Project Starter.xlsx
-│       └── SolarSmart Dashboard Starter.ipynb
-├── Solution/                               # Completed Level 1 solutions
-│   ├── Excel/
-│   │   └── SolarSmart Level 1 - 19894000011599300.xlsx
-│   └── Python/
-│       ├── SolarSmart Dashboard Starter.ipynb
-│       ├── Solar Market and Sales Data.csv
-│       └── Rooftop Solar Generation Data.csv
-└── LEVEL1/                                 # HTML export & rendered output screenshots
-    ├── SolarSmart Dashboard Starter.html
+│   ├── Level2/                                         # Level 2 ML solution & submission ZIP
+│   │   ├── SolarSmart Next Day Prediction Starter.ipynb
+│   │   ├── Rooftop Solar Generation Data.csv
+│   │   ├── Next Day Solar Inputs.csv
+│   │   ├── requirements.txt
+│   │   ├── Project Notes.docx
+│   │   └── SolarSmart Level 2 - 19894000011599300.zip
+│   └── Streamlit/                                      # Interactive Level 1 & 2 Streamlit app
+│       ├── app.py
+│       └── requirements.txt
+├── LEVEL1/                                             # Level 1 HTML export & screenshots
+└── LEVEL2/                                             # Level 2 HTML export & screenshots
+    ├── SolarSmart Next Day Prediction Starter.html
     ├── output_full_report_screenshot.png
     ├── output_clean_results_screenshot.png
-    ├── output_chart_1_market_and_factory_scenario.png
-    └── output_chart_2_rooftop_gj01_generation.png
+    ├── output_chart_1_mae_and_actual_vs_pred.png
+    └── output_chart_2_day121_predictions.png
 ```
 
-## Scope Clarification (Level 1 vs. Level 2)
-- **Data Cleaning & Missing Values (Required in Level 1):**
-  - Remove duplicate `(site_id, day_index)` keys (`GJ02` day 20, `RJ01` day 64, `MH01` day 110).
-  - Standardize inconsistent state casing (`GUJARAT`, `RAJASTHAN`, `maharashtra`, `uttar pradesh`).
-  - Leave missing/invalid readings (blank, `-`, `-8.0` kWh) **unavailable** rather than imputing/replacing them with made-up values or zero, while preserving legitimate `0.0` kWh (`UP03` day 45).
-- **Descriptive Summary / Light EDA & Planning Scenario (Required in Level 1):**
-  - Compare regional P01–P06 trends, evaluate the P07 sales-vs.-factory-output scenario using editable conversion/nameplate/utilization assumptions, summarize a selected rooftop site (`GJ01`) with a table/chart, and write a 3–6 line decision/limitations note.
-- **ML Model Predictions (NOT in Level 1 — Level 2 only):**
-  - The brief explicitly states: *"Machine Learning is introduced in Level 2, not required here"* and *"A planning scenario is NOT a Machine Learning forecast, and rooftop generation does NOT predict module sales."* Next-day kWh prediction is added separately in **Level 2**.
+## Key Results Summary
+
+### Level 1 — Market & Rooftop Analysis
+- **Regional Trends (`P01`–`P06`):** Total 6-period new installs = `143.52 MW`; company sales = `28.24 MW`. All four markets grew `27.5%`–`28.0%`, led by **Maharashtra** (`9.75 MW`, `34.5%` share).
+- **P07 Scenario:** Starter defaults (`35% / 120 MW/yr / 75%`) → `7.835 MW` sales vs. `7.500 MW` output (`+0.335 MW` shortfall). Edited scenario (`40% / 126 MW/yr / 78%`) → `8.040 MW` sales vs. `8.190 MW` output (`-0.150 MW` buffer).
+- **Rooftop QA & Site `GJ01`:** Removed `3` duplicates (`GJ02` d20, `RJ01` d64, `MH01` d110), standardized `4` state case typos, excluded `9` invalid/missing readings (retaining `UP03` d45 `0.00 kWh`). `GJ01` (`3.5 kW`) delivered `1,438.34 kWh` across `119` valid days (`12.09 kWh/day` avg).
+
+### Level 2 — Next-Day kWh Prediction (`LinearRegression`)
+- **Dataset & Chronological Split:** `1,410` valid `(site, D) → (site, D+1)` pairs (`1,056` training pairs with `target_day_index <= 90`; `354` holdout pairs with `target_day_index >= 91`).
+- **Trained Model (`sklearn.linear_model.LinearRegression`):**
+  - `installed_capacity_kw`: `+2.0343` (train range `[3.00, 15.00]`)
+  - `previous_day_generation_kwh`: `+0.2886` (train range `[0.00, 61.68]`)
+  - `next_day_cloud_forecast_pct`: `-0.1757` (train range `[0.00, 88.00]`)
+  - Intercept: `8.0587 kWh`
+- **Holdout Evaluation (Days `91–120`, `n = 354`):**
+  - **Linear Regression MAE:** **`2.654 kWh`** (clipped `>= 0 kWh`)
+  - **Persistence Baseline MAE (`tomorrow = today`):** **`4.054 kWh`** (`+1.399 kWh` / `34.5%` lower error vs. baseline)
+- **Day-121 Predictions (`Next Day Solar Inputs.csv`):**
+  - Highlighted site **`GJ01`**: `10.11 kWh` (given `3.5 kW`, Day-120 `11.35 kWh`, cloud forecast `47.5%`).
+  - Range validation flagged **`RJ02`** (`next_day_cloud_forecast_pct = 91.3%` outside training `[0.00%, 88.00%]`, predicted `11.75 kWh`).
 
 ## How to Run & Submit
-1. **Excel (Recommended):** Upload `Solution/Excel/SolarSmart Level 1 - 19894000011599300.xlsx` (`Submission Guide` already records `Entry type = Individual` and `LearnerID = 19894000011599300`) to TrainerCentral.
-2. **Python (Alternative):** Keep all 3 files inside `Solution/Python/` in one folder, open `Solution/Python/SolarSmart Dashboard Starter.ipynb`, run **Restart & Run All**, and zip those 3 files for upload.
-
----
-
-### Author & Attribution
-- **Created & Maintained by:** Aadesh Bhamare ([@aadeshbhamare](https://github.com/aadeshbhamare))
-- **Submission Type:** Individual (`Learner Unique ID: 19894000011599300`)
-- **Track:** SolarSmart India — National Solar Energy Innovation Hackathon (Level 1)
-
+1. **Level 1 Upload:** Submit `Solution/Excel/SolarSmart Level 1 - 19894000011599300.xlsx` to the Level 1 activity in TrainerCentral.
+2. **Level 2 Upload:** Submit `Solution/Level2/SolarSmart Level 2 - 19894000011599300.zip` (contains the completed `.ipynb`, both CSVs, `requirements.txt`, `Project Notes.docx`, and `output_clean_results_screenshot.png`) to the Level 2 activity in TrainerCentral.
+3. **Interactive Streamlit Dashboard (Optional Demo):**
+   ```powershell
+   cd Solution/Streamlit
+   streamlit run app.py
+   ```

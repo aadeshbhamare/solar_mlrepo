@@ -1,0 +1,18 @@
+csv_row,site_id,day_index,issue_type,raw_value,action_taken
+14,GJ01,13,blank_missing,<blank>,"Left unavailable (blank/NaN, not imputed as 0)"
+158,GJ02,37,hyphen_placeholder,-,"Left unavailable (blank/NaN, not imputed as 0)"
+258,GJ03,17,inconsistent_state_case,GUJARAT,Standardized to Gujarat
+390,RJ01,29,negative_generation,-8.0,"Left unavailable (blank/NaN, not imputed as 0)"
+536,RJ02,55,blank_missing,<blank>,"Left unavailable (blank/NaN, not imputed as 0)"
+668,RJ03,67,inconsistent_state_case,RAJASTHAN,Standardized to Rajasthan
+822,MH01,101,hyphen_placeholder,-,"Left unavailable (blank/NaN, not imputed as 0)"
+937,MH02,96,inconsistent_state_case,maharashtra,Standardized to Maharashtra
+1039,MH03,78,blank_missing,<blank>,"Left unavailable (blank/NaN, not imputed as 0)"
+1103,UP01,22,inconsistent_state_case,uttar pradesh,Standardized to Uttar Pradesh
+1185,UP01,104,blank_missing,<blank>,"Left unavailable (blank/NaN, not imputed as 0)"
+1219,UP02,18,hyphen_placeholder,-,"Left unavailable (blank/NaN, not imputed as 0)"
+1366,UP03,45,legitimate_zero_kwh,0.0,Preserved valid 0.0 kWh reading
+1412,UP03,91,negative_generation,-8.0,"Left unavailable (blank/NaN, not imputed as 0)"
+1442,GJ02,20,duplicate_site_day_key,"(GJ02, 20, 14.79)",Removed duplicate row
+1443,RJ01,64,duplicate_site_day_key,"(RJ01, 64, 8.86)",Removed duplicate row
+1444,MH01,110,duplicate_site_day_key,"(MH01, 110, 13.92)",Removed duplicate row

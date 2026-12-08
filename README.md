@@ -27,6 +27,12 @@ solar_mlrepo/
         ├── SolarSmart Dashboard Starter.ipynb
         ├── Solar Market and Sales Data.csv
         └── Rooftop Solar Generation Data.csv
+└── LEVEL1/                                 # HTML export & rendered output screenshots
+    ├── SolarSmart Dashboard Starter.html
+    ├── output_full_report_screenshot.png
+    ├── output_clean_results_screenshot.png
+    ├── output_chart_1_market_and_factory_scenario.png
+    └── output_chart_2_rooftop_gj01_generation.png
 ```
 
 ## Scope Clarification (Level 1 vs. Level 2)

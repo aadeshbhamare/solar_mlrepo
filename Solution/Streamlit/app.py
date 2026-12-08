@@ -3,6 +3,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -181,9 +182,12 @@ def train_level2_model(raw_history):
     test_df = df_ex[df_ex["target_day_index"] >= 91].copy()
 
     model = LinearRegression()
-    model.fit(train_df[FEATURE_NAMES].values, train_df["target_generation_kwh"].values)
+    X_tr = np.asarray(train_df[FEATURE_NAMES], dtype=float)
+    y_tr = np.asarray(train_df["target_generation_kwh"], dtype=float)
+    X_te = np.asarray(test_df[FEATURE_NAMES], dtype=float)
+    model.fit(X_tr, y_tr)
 
-    raw_pred = model.predict(test_df[FEATURE_NAMES].values)
+    raw_pred = model.predict(X_te)
     test_df["predicted_kwh"] = [max(0.0, float(p)) for p in raw_pred]
     test_df["baseline_kwh"] = test_df["previous_day_generation_kwh"]
     test_df["abs_err_model"] = (test_df["target_generation_kwh"] - test_df["predicted_kwh"]).abs()
@@ -286,7 +290,7 @@ site_df = roof_df[
 ].copy()
 site_valid = site_df["generation_kwh"].dropna()
 site_req = next(r for r in next_day_raw if r["site_id"] == sel_site)
-site_req_feats = [[float(site_req[f]) for f in FEATURE_NAMES]]
+site_req_feats = np.asarray([[float(site_req[f]) for f in FEATURE_NAMES]], dtype=float)
 site_day121_pred = max(0.0, float(l2["model"].predict(site_req_feats)[0]))
 
 # Header Banner
@@ -600,7 +604,7 @@ with tab3:
     prev_in = s_col3.number_input("Previous-Day Generation (kWh)", min_value=0.0, max_value=500.0, value=float(sim_preset["previous_day_generation_kwh"]), step=0.5)
     cloud_in = s_col4.slider("Day-Ahead Cloud Forecast (%)", 0.0, 100.0, float(sim_preset["next_day_cloud_forecast_pct"]), 0.5)
 
-    raw_est = float(m.predict([[cap_in, prev_in, cloud_in]])[0])
+    raw_est = float(m.predict(np.asarray([[cap_in, prev_in, cloud_in]], dtype=float))[0])
     disp_est = max(0.0, raw_est)
     warns = []
     if raw_est < 0:
@@ -618,7 +622,7 @@ with tab3:
     pred_rows = []
     for r in next_day_raw:
         feats = [float(r[f]) for f in FEATURE_NAMES]
-        rp = float(m.predict([feats])[0])
+        rp = float(m.predict(np.asarray([feats], dtype=float))[0])
         dp = max(0.0, rp)
         w = [
             f"{f}={v:.1f} outside [{l2['ranges'][f][0]:.1f}, {l2['ranges'][f][1]:.1f}]"

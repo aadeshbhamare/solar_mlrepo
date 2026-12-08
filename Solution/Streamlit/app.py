@@ -1,7 +1,6 @@
-"""SolarSmart India — Interactive Level 1 & Level 2 Planning & Prediction Dashboard."""
-
 import csv
 import math
+from collections import defaultdict
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -16,9 +15,11 @@ st.set_page_config(
     layout="wide",
 )
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DATA_L1_DIR = REPO_ROOT / "Problem_Statement" / "data"
-DATA_L2_DIR = REPO_ROOT / "Problem_Statement" / "Level2"
+ROOT = Path(__file__).resolve().parents[2]
+MARKET_CSV = ROOT / "Problem_Statement" / "data" / "Solar Market and Sales Data.csv"
+ROOFTOP_CSV = ROOT / "Problem_Statement" / "data" / "Rooftop Solar Generation Data.csv"
+NEXT_DAY_CSV = ROOT / "Solution" / "Level2" / "Next Day Solar Inputs.csv"
+
 FEATURE_NAMES = [
     "installed_capacity_kw",
     "previous_day_generation_kwh",
@@ -26,102 +27,100 @@ FEATURE_NAMES = [
 ]
 
 
-def _valid_generation(value):
+@st.cache_data
+def load_csv(path_str: str):
+    with Path(path_str).open("r", encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def valid_generation(value):
     if value is None or str(value).strip() in ("", "-"):
         return None
     try:
-        result = float(value)
+        num = float(value)
     except ValueError:
         return None
-    return result if math.isfinite(result) and result >= 0 else None
+    return num if math.isfinite(num) and num >= 0 else None
 
 
 @st.cache_data
-def load_datasets():
-    market_df = pd.read_csv(DATA_L1_DIR / "Solar Market and Sales Data.csv")
-    market_df["state"] = market_df["state"].astype(str).str.strip().str.title()
-
-    with (DATA_L2_DIR / "Rooftop Solar Generation Data.csv").open(
-        "r", encoding="utf-8-sig", newline=""
-    ) as f:
-        raw_rooftop = list(csv.DictReader(f))
-
-    with (DATA_L2_DIR / "Next Day Solar Inputs.csv").open(
-        "r", encoding="utf-8-sig", newline=""
-    ) as f:
-        next_day_inputs = list(csv.DictReader(f))
-
-    seen = {}
-    dup_count = 0
-    invalid_count = 0
-    zero_count = 0
+def clean_rooftop_data(rows):
+    seen = set()
+    dup_keys = []
     case_fixes = 0
-    cleaned_rows = []
-    for row in raw_rooftop:
-        site = row["site_id"].strip()
+    invalid_items = []
+    zero_items = []
+    cleaned = []
+
+    for row in rows:
+        sid = row["site_id"].strip()
         day = int(row["day_index"])
-        raw_state = row["state"].strip()
-        clean_state = raw_state.title()
-        if raw_state != clean_state:
+        raw_st = row["state"].strip()
+        st_clean = raw_st.title()
+        if raw_st != st_clean:
             case_fixes += 1
-        key = (site, day)
+
+        key = (sid, day)
         if key in seen:
-            dup_count += 1
+            dup_keys.append(key)
             continue
-        seen[key] = row
-        val = _valid_generation(row["generation_kwh"])
-        if val is None:
-            invalid_count += 1
-        elif val == 0.0:
-            zero_count += 1
-        cleaned_rows.append(
+        seen.add(key)
+
+        g = valid_generation(row["generation_kwh"])
+        if g is None:
+            invalid_items.append((sid, day, row["generation_kwh"] or "<blank>"))
+        elif g == 0.0:
+            zero_items.append(key)
+
+        cleaned.append(
             {
-                "site_id": site,
-                "state": clean_state,
+                "site_id": sid,
+                "state": st_clean,
                 "city": row["city"].strip(),
                 "day_index": day,
                 "installed_capacity_kw": float(row["installed_capacity_kw"]),
-                "generation_kwh": val,
+                "generation_kwh": g,
                 "next_day_cloud_forecast_pct": float(row["next_day_cloud_forecast_pct"]),
             }
         )
 
-    rooftop_df = pd.DataFrame(cleaned_rows).sort_values(["site_id", "day_index"])
-    qa_stats = {
-        "raw_rows": len(raw_rooftop),
-        "unique_rows": len(rooftop_df),
-        "duplicates_removed": dup_count,
-        "state_case_fixes": case_fixes,
-        "invalid_missing": invalid_count,
-        "true_zeros_kept": zero_count,
+    cleaned.sort(key=lambda x: (x["site_id"], x["day_index"]))
+    return cleaned, {
+        "raw_count": len(rows),
+        "unique_count": len(cleaned),
+        "duplicates": dup_keys,
+        "case_fixes": case_fixes,
+        "invalid_items": invalid_items,
+        "zero_items": zero_items,
     }
-    return market_df, rooftop_df, next_day_inputs, qa_stats
 
 
 @st.cache_resource
-def train_level2_model(rooftop_df: pd.DataFrame):
-    by_key = {
-        (r.site_id, int(r.day_index)): r
-        for r in rooftop_df.itertuples(index=False)
-    }
+def train_level2_model(raw_history):
+    by_key = {}
+    for row in raw_history:
+        key = (row["site_id"], int(row["day_index"]))
+        if key not in by_key:
+            by_key[key] = row
+
     examples = []
     for (site, day), today in sorted(by_key.items()):
         tomorrow = by_key.get((site, day + 1))
         if tomorrow is None:
             continue
-        if today.generation_kwh is None or tomorrow.generation_kwh is None:
-            continue
-        if math.isnan(today.generation_kwh) or math.isnan(tomorrow.generation_kwh):
+        known = valid_generation(today["generation_kwh"])
+        target = valid_generation(tomorrow["generation_kwh"])
+        if known is None or target is None:
             continue
         examples.append(
             {
                 "site_id": site,
                 "feature_day_index": day,
                 "target_day_index": day + 1,
-                "installed_capacity_kw": float(today.installed_capacity_kw),
-                "previous_day_generation_kwh": float(today.generation_kwh),
-                "next_day_cloud_forecast_pct": float(today.next_day_cloud_forecast_pct),
-                "target_generation_kwh": float(tomorrow.generation_kwh),
+                "installed_capacity_kw": float(today["installed_capacity_kw"]),
+                "previous_day_generation_kwh": known,
+                "next_day_cloud_forecast_pct": float(today["next_day_cloud_forecast_pct"]),
+                "target_generation_kwh": target,
             }
         )
 
@@ -136,164 +135,183 @@ def train_level2_model(rooftop_df: pd.DataFrame):
     model = LinearRegression()
     model.fit(X_train, y_train)
 
-    raw_preds = model.predict(X_test)
-    clipped_preds = [max(0.0, float(p)) for p in raw_preds]
-    baseline_preds = [r["previous_day_generation_kwh"] for r in test]
+    raw_pred = [float(p) for p in model.predict(X_test)]
+    disp_pred = [max(0.0, p) for p in raw_pred]
+    baseline_pred = [r["previous_day_generation_kwh"] for r in test]
 
-    metrics = {
-        "train_n": len(train),
-        "test_n": len(test),
-        "model_mae": mean_absolute_error(y_test, clipped_preds),
-        "baseline_mae": mean_absolute_error(y_test, baseline_preds),
-        "y_test": y_test,
-        "y_pred": clipped_preds,
-    }
     ranges = {
-        name: (min(r[name] for r in train), max(r[name] for r in train))
-        for name in FEATURE_NAMES
+        f: (min(r[f] for r in train), max(r[f] for r in train)) for f in FEATURE_NAMES
     }
-    return model, metrics, ranges
 
-
-def predict_single(cap_kw, prev_kwh, cloud_pct, model, ranges):
-    feats = {
-        "installed_capacity_kw": cap_kw,
-        "previous_day_generation_kwh": prev_kwh,
-        "next_day_cloud_forecast_pct": cloud_pct,
+    return {
+        "model": model,
+        "train_count": len(train),
+        "test_count": len(test),
+        "model_mae": mean_absolute_error(y_test, disp_pred),
+        "baseline_mae": mean_absolute_error(y_test, baseline_pred),
+        "y_test": y_test,
+        "disp_pred": disp_pred,
+        "ranges": ranges,
     }
-    warnings = []
-    for name in FEATURE_NAMES:
-        lo, hi = ranges[name]
-        if feats[name] < lo or feats[name] > hi:
-            warnings.append(f"{name}={feats[name]:.2f} outside training range [{lo:.2f}, {hi:.2f}]")
-    raw_pred = float(model.predict([[feats[n] for n in FEATURE_NAMES]])[0])
-    display_pred = max(0.0, raw_pred)
-    if raw_pred < 0:
-        warnings.append(f"Raw estimate ({raw_pred:.2f} kWh) clipped to 0.00 kWh physical floor.")
-    return display_pred, raw_pred, warnings
 
 
-market_df, rooftop_df, next_day_inputs, qa_stats = load_datasets()
-model, l2_metrics, train_ranges = train_level2_model(rooftop_df)
+market_raw = load_csv(str(MARKET_CSV))
+rooftop_raw = load_csv(str(ROOFTOP_CSV))
+next_day_raw = load_csv(str(NEXT_DAY_CSV))
+rooftop_clean, qa_info = clean_rooftop_data(rooftop_raw)
+l2 = train_level2_model(rooftop_raw)
 
-st.title("SolarSmart India — Level 1 & Level 2 Analytics Dashboard")
+st.title("☀️ SolarSmart India — Level 1 & Level 2 Planning & Prediction Dashboard")
 st.caption(
-    "Author: Aadesh Bhamare (@aadeshbhamare) | Entry Type: Individual | Learner ID: 19894000011599300"
+    "Author: **Aadesh Bhamare** (@aadeshbhamare) | Individual Submission | Learner Unique ID: `19894000011599300`"
 )
 
 tab1, tab2, tab3 = st.tabs(
     [
-        "Level 1: Market & Factory Planning (MW)",
-        "Level 1: Rooftop Generation & QA (kW / kWh)",
-        "Level 2: Next-Day kWh Predictor (Linear Regression)",
+        "📊 Level 1: Market & Factory Planning (MW)",
+        "🏠 Level 1: Rooftop Generation & QA (kWh)",
+        "🤖 Level 2: Next-Day kWh Prediction (Linear Regression)",
     ]
 )
 
 with tab1:
-    st.subheader("Regional Module Sales & P07 Factory Capacity Scenario")
+    st.subheader("Section A — Regional Module Sales & P07 Factory Capacity Scenario")
     c1, c2, c3 = st.columns(3)
-    conv_pct = c1.slider("Pipeline conversion (%)", 0, 100, 40, 5)
-    nameplate = c2.number_input("Proposed nameplate (MW/year)", min_value=12.0, max_value=500.0, value=126.0, step=6.0)
-    util_pct = c3.slider("Factory utilization (%)", 10, 100, 78, 1)
+    conv = c1.slider("Pipeline Conversion (%)", 0, 100, 40, 1) / 100.0
+    nameplate = c2.number_input("Proposed Nameplate (MW/year)", min_value=12.0, max_value=500.0, value=126.0, step=6.0)
+    util = c3.slider("Factory Utilization (%)", 10, 100, 78, 1) / 100.0
 
-    conv_frac = conv_pct / 100.0
-    util_frac = util_pct / 100.0
+    by_state = defaultdict(lambda: {"inst": 0.0, "sales": 0.0, "bkd": 0.0, "pip": 0.0})
+    for r in market_raw:
+        s = r["state"].strip().title()
+        by_state[s]["inst"] += float(r["regional_new_rooftop_capacity_mw"])
+        by_state[s]["sales"] += float(r["company_module_sales_mw"])
+        if r["period_id"].strip().upper() == "P06":
+            by_state[s]["bkd"] += float(r["confirmed_orders_next_month_mw"] or 0.0)
+            by_state[s]["pip"] += float(r["qualified_pipeline_next_month_mw"] or 0.0)
 
-    hist = market_df.groupby("state", as_index=False).agg(
-        six_period_new_installs_mw=("regional_new_rooftop_capacity_mw", "sum"),
-        six_period_company_sales_mw=("company_module_sales_mw", "sum"),
-    )
-    p06 = market_df[market_df["period_id"] == "P06"][
-        ["state", "confirmed_orders_next_month_mw", "qualified_pipeline_next_month_mw"]
-    ].rename(
-        columns={
-            "confirmed_orders_next_month_mw": "booked_p07_mw",
-            "qualified_pipeline_next_month_mw": "pipeline_p07_mw",
-        }
-    )
-    summary = hist.merge(p06, on="state")
-    summary["expected_p07_sales_mw"] = summary["booked_p07_mw"] + conv_frac * summary["pipeline_p07_mw"]
-
-    total_sales = summary["expected_p07_sales_mw"].sum()
-    avail_output = nameplate * util_frac / 12.0
-    gap = total_sales - avail_output
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Expected P07 Sales (MW)", f"{total_sales:.3f}")
-    m2.metric("Available Monthly Output (MW)", f"{avail_output:.3f}")
-    m3.metric("Gap: Sales - Output (MW)", f"{gap:+.3f}", delta="Shortfall" if gap > 0 else "Capacity Buffer", delta_color="inverse")
-
-    st.dataframe(summary.round(3), width="stretch", hide_index=True)
-    st.info("Planning scenario only (MW / MW per year) — not an ML forecast and separate from rooftop kWh.")
-
-with tab2:
-    st.subheader("Rooftop Data Quality & Historical Generation")
-    q1, q2, q3, q4 = st.columns(4)
-    q1.metric("Duplicates Removed", qa_stats["duplicates_removed"])
-    q2.metric("State Case Fixes", qa_stats["state_case_fixes"])
-    q3.metric("Missing/Invalid Kept NaN", qa_stats["invalid_missing"])
-    q4.metric("True 0.0 kWh Preserved", qa_stats["true_zeros_kept"])
-
-    site_sel = st.selectbox("Select rooftop site", sorted(rooftop_df["site_id"].unique()))
-    sdf = rooftop_df[rooftop_df["site_id"] == site_sel].sort_values("day_index")
-    valid_vals = sdf["generation_kwh"].dropna()
-
-    s1, s2, s3, s4 = st.columns(4)
-    s1.metric("Location", f"{sdf['city'].iloc[0]}, {sdf['state'].iloc[0]}")
-    s2.metric("Installed Capacity", f"{sdf['installed_capacity_kw'].iloc[0]:.1f} kW")
-    s3.metric("Valid Days", f"{len(valid_vals)} / {len(sdf)}")
-    s4.metric("Total / Avg Valid", f"{valid_vals.sum():.1f} kWh ({valid_vals.mean():.2f}/d)")
-
-    fig, ax = plt.subplots(figsize=(10, 3.5))
-    ax.plot(sdf["day_index"], sdf["generation_kwh"], marker="o", markersize=3, color="#087F78")
-    ax.set_title(f"{site_sel} Historical Daily Generation (Days 1–120)")
-    ax.set_xlabel("Relative Day Index")
-    ax.set_ylabel("Generation (kWh/day)")
-    ax.grid(alpha=0.3)
-    st.pyplot(fig)
-
-with tab3:
-    st.subheader("Next-Day Generation Predictor (Single Linear Regression Model)")
-    l1, l2, l3, l4 = st.columns(4)
-    l1.metric("Training Pairs (Days <= 90)", l2_metrics["train_n"])
-    l2.metric("Holdout Pairs (Days 91–120)", l2_metrics["test_n"])
-    l3.metric("Linear Regression MAE", f"{l2_metrics['model_mae']:.3f} kWh")
-    l4.metric("Persistence Baseline MAE", f"{l2_metrics['baseline_mae']:.3f} kWh")
-
-    st.markdown("#### Interactive Day-121 / Custom Forecast")
-    req_map = {r["site_id"]: r for r in next_day_inputs}
-    preset_site = st.selectbox("Load Day-120 request from Next Day Solar Inputs.csv", list(req_map.keys()))
-    preset = req_map[preset_site]
-
-    in1, in2, in3 = st.columns(3)
-    cap_in = in1.number_input("Installed Capacity (kW)", min_value=0.1, value=float(preset["installed_capacity_kw"]), step=0.5)
-    prev_in = in2.number_input("Previous Day Generation (kWh)", min_value=0.0, value=float(preset["previous_day_generation_kwh"]), step=0.5)
-    cloud_in = in3.slider("Next-Day Cloud Forecast (%)", 0.0, 100.0, float(preset["next_day_cloud_forecast_pct"]), 0.5)
-
-    pred_kwh, raw_kwh, warns = predict_single(cap_in, prev_in, cloud_in, model, train_ranges)
-    st.success(f"**Predicted Next-Day Generation ({preset_site}):** `{pred_kwh:.2f} kWh`")
-    for w in warns:
-        st.warning(w)
-
-    # All 12 Day-121 predictions table
-    rows_121 = []
-    for r in next_day_inputs:
-        p, _, w_list = predict_single(
-            float(r["installed_capacity_kw"]),
-            float(r["previous_day_generation_kwh"]),
-            float(r["next_day_cloud_forecast_pct"]),
-            model,
-            train_ranges,
-        )
-        rows_121.append(
+    table_rows = []
+    for s in ["Gujarat", "Rajasthan", "Maharashtra", "Uttar Pradesh"]:
+        d = by_state[s]
+        exp = d["bkd"] + conv * d["pip"]
+        table_rows.append(
             {
-                "site_id": r["site_id"],
-                "target_day": int(r["last_observed_day_index"]) + 1,
-                "installed_kw": float(r["installed_capacity_kw"]),
-                "day120_kwh": float(r["previous_day_generation_kwh"]),
-                "cloud_forecast_pct": float(r["next_day_cloud_forecast_pct"]),
-                "predicted_day121_kwh": round(p, 2),
-                "range_check": "; ".join(w_list) if w_list else "OK",
+                "State": s,
+                "6-Period Installs (MW)": round(d["inst"], 2),
+                "6-Period Sales (MW)": round(d["sales"], 2),
+                "P07 Booked Orders (MW)": round(d["bkd"], 2),
+                "P07 Pipeline (MW)": round(d["pip"], 2),
+                "Expected P07 Sales (MW)": round(exp, 3),
             }
         )
-    st.dataframe(pd.DataFrame(rows_121), width="stretch", hide_index=True)
+    df_mkt = pd.DataFrame(table_rows)
+    total_exp_sales = df_mkt["Expected P07 Sales (MW)"].sum()
+    avail_output = nameplate * util / 12.0
+    gap = total_exp_sales - avail_output
+
+    m1, m2, m3 = st.columns(3)
+    m1.metric("Expected P07 Sales", f"{total_exp_sales:.3f} MW")
+    m2.metric("Monthly Factory Output", f"{avail_output:.3f} MW")
+    m3.metric(
+        "Potential Gap (Sales - Output)",
+        f"{gap:+.3f} MW",
+        delta="Shortfall" if gap > 0 else "Capacity Buffer",
+        delta_color="inverse",
+    )
+
+    st.dataframe(df_mkt, width="stretch", hide_index=True)
+    st.info(
+        "Units reminder: Regional installs, module sales, and monthly output are in **MW**; nameplate capacity is **MW/year** (`÷ 12`). "
+        "This planning scenario is NOT an ML forecast, and rooftop kWh does NOT predict module sales."
+    )
+
+with tab2:
+    st.subheader("Section B — Data Quality Audit & Site Generation History")
+    q1, q2, q3, q4 = st.columns(4)
+    q1.metric("Unique Site/Day Rows", f"{qa_info['unique_count']} / {qa_info['raw_count']}")
+    q2.metric("Duplicates Removed", len(qa_info["duplicates"]))
+    q3.metric("Invalid/Missing Readings", len(qa_info["invalid_items"]))
+    q4.metric("True 0.0 kWh Preserved", len(qa_info["zero_items"]))
+
+    sites = sorted({r["site_id"] for r in rooftop_clean})
+    sel_site = st.selectbox("Select Rooftop Site", sites, index=sites.index("GJ01"))
+    site_rows = [r for r in rooftop_clean if r["site_id"] == sel_site]
+    valid_vals = [r["generation_kwh"] for r in site_rows if r["generation_kwh"] is not None]
+
+    s1, s2, s3, s4 = st.columns(4)
+    s1.metric("Location", f"{site_rows[0]['city']}, {site_rows[0]['state']}")
+    s2.metric("Installed Capacity", f"{site_rows[0]['installed_capacity_kw']:.1f} kW")
+    s3.metric("Valid Generation Days", f"{len(valid_vals)} / {len(site_rows)}")
+    s4.metric("Total / Avg Valid", f"{sum(valid_vals):.2f} kWh ({sum(valid_vals)/len(valid_vals):.2f}/d)")
+
+    fig_g, ax_g = plt.subplots(figsize=(10, 3.4))
+    ax_g.plot(
+        [r["day_index"] for r in site_rows],
+        [r["generation_kwh"] if r["generation_kwh"] is not None else float("nan") for r in site_rows],
+        marker="o",
+        markersize=3,
+        color="#087F78",
+    )
+    ax_g.set_title(f"{sel_site} Historical Daily Generation (Missing Days Left Unplotted, Not Zero)")
+    ax_g.set_xlabel("Day Index")
+    ax_g.set_ylabel("Generation (kWh/day)")
+    ax_g.grid(alpha=0.3)
+    st.pyplot(fig_g)
+
+with tab3:
+    st.subheader("Next-Day Rooftop Generation Predictor (Single LinearRegression Model)")
+    k1, k2, k3 = st.columns(3)
+    k1.metric("Train / Holdout Split", f"{l2['train_count']} / {l2['test_count']} pairs")
+    k2.metric("LinearRegression Holdout MAE", f"{l2['model_mae']:.2f} kWh")
+    k3.metric(
+        "Persistence Baseline MAE",
+        f"{l2['baseline_mae']:.2f} kWh",
+        delta=f"{l2['model_mae'] - l2['baseline_mae']:.2f} kWh",
+        delta_color="inverse",
+    )
+
+    st.markdown("#### Interactive Day-Ahead Predictor")
+    preset_sites = [r["site_id"] for r in next_day_raw]
+    chosen = st.selectbox("Load Day-120 Request Preset", preset_sites, index=0)
+    preset = next(r for r in next_day_raw if r["site_id"] == chosen)
+
+    in1, in2, in3 = st.columns(3)
+    cap_in = in1.number_input("Installed Capacity (kW)", min_value=0.1, max_value=100.0, value=float(preset["installed_capacity_kw"]), step=0.5)
+    prev_in = in2.number_input("Previous-Day Generation (kWh)", min_value=0.0, max_value=500.0, value=float(preset["previous_day_generation_kwh"]), step=0.5)
+    cloud_in = in3.slider("Next-Day Cloud Forecast (%)", 0.0, 100.0, float(preset["next_day_cloud_forecast_pct"]), 0.5)
+
+    raw_est = float(l2["model"].predict([[cap_in, prev_in, cloud_in]])[0])
+    disp_est = max(0.0, raw_est)
+    st.success(f"**Predicted Next-Day Energy (`{chosen}`, Day 121): {disp_est:.2f} kWh** *(raw model value: {raw_est:.2f} kWh; clamped at >= 0 kWh)*")
+
+    warns = []
+    for fname, val in zip(FEATURE_NAMES, [cap_in, prev_in, cloud_in]):
+        lo, hi = l2["ranges"][fname]
+        if val < lo or val > hi:
+            warns.append(f"`{fname}={val:.1f}` is outside training range `[{lo:.1f}, {hi:.1f}]`")
+    if warns:
+        st.warning("Out-of-range caution: " + "; ".join(warns))
+
+    st.markdown("#### All 12 Sites — Day 121 Predictions (`Next Day Solar Inputs.csv`)")
+    pred_rows = []
+    for r in next_day_raw:
+        feats = [float(r[f]) for f in FEATURE_NAMES]
+        rp = float(l2["model"].predict([feats])[0])
+        dp = max(0.0, rp)
+        w = [
+            f"{f}={v:.1f} outside [{l2['ranges'][f][0]:.1f}, {l2['ranges'][f][1]:.1f}]"
+            for f, v in zip(FEATURE_NAMES, feats)
+            if v < l2["ranges"][f][0] or v > l2["ranges"][f][1]
+        ]
+        pred_rows.append(
+            {
+                "Site ID": r["site_id"],
+                "Target Day": int(r["last_observed_day_index"]) + 1,
+                "Installed (kW)": float(r["installed_capacity_kw"]),
+                "Day 120 (kWh)": float(r["previous_day_generation_kwh"]),
+                "Cloud Forecast (%)": float(r["next_day_cloud_forecast_pct"]),
+                "Predicted Day 121 (kWh)": round(dp, 2),
+                "Validation Status": "; ".join(w) if w else "OK",
+            }
+        )
+    st.dataframe(pd.DataFrame(pred_rows), width="stretch", hide_index=True)

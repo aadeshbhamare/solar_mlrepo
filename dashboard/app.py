@@ -60,10 +60,10 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-ROOT = Path(__file__).resolve().parents[2]
-MARKET_CSV = ROOT / "Problem_Statement" / "data" / "Solar Market and Sales Data.csv"
-ROOFTOP_CSV = ROOT / "Problem_Statement" / "data" / "Rooftop Solar Generation Data.csv"
-NEXT_DAY_CSV = ROOT / "Solution" / "Level2" / "Next Day Solar Inputs.csv"
+ROOT = Path(__file__).resolve().parents[1]
+MARKET_CSV = ROOT / "data" / "raw" / "Solar Market and Sales Data.csv"
+ROOFTOP_CSV = ROOT / "data" / "raw" / "Rooftop Solar Generation Data.csv"
+NEXT_DAY_CSV = ROOT / "data" / "raw" / "Next Day Solar Inputs.csv"
 
 FEATURE_NAMES = [
     "installed_capacity_kw",

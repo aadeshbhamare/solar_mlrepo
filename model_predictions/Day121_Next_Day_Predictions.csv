@@ -1,0 +1,13 @@
+site_id,target_day_index,installed_capacity_kw,previous_day_generation_kwh,next_day_cloud_forecast_pct,raw_predicted_kwh,predicted_day121_kwh,validation_status
+GJ01,121,3.5,11.35,47.5,10.11,10.11,OK
+GJ02,121,5.0,17.0,41.5,15.84,15.84,OK
+GJ03,121,8.0,21.34,53.1,21.16,21.16,OK
+MH01,121,5.5,9.96,39.3,15.22,15.22,OK
+MH02,121,9.0,26.63,30.3,28.73,28.73,OK
+MH03,121,12.0,38.22,40.0,36.47,36.47,OK
+RJ01,121,4.0,10.52,36.7,12.78,12.78,OK
+RJ02,121,7.0,19.02,91.3,11.75,11.75,"next_day_cloud_forecast_pct=91.3 outside [0.0, 88.0]"
+RJ03,121,10.0,30.72,66.6,25.57,25.57,OK
+UP01,121,3.0,9.85,36.2,10.64,10.64,OK
+UP02,121,6.0,17.31,21.9,21.41,21.41,OK
+UP03,121,15.0,33.11,31.7,42.56,42.56,OK

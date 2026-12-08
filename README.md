@@ -25,7 +25,7 @@ solar_mlrepo/
 │       └── SolarSmart Dashboard Starter.ipynb
 ├── Solution/                               # Completed Level 1 solutions
 │   ├── Excel/
-│   │   └── SolarSmart Level 1 - Solution.xlsx
+│   │   └── SolarSmart Level 1 - 19894000011599300.xlsx
 │   └── Python/
 │       ├── SolarSmart Dashboard Starter.ipynb
 │       ├── Solar Market and Sales Data.csv
@@ -49,12 +49,14 @@ solar_mlrepo/
   - The brief explicitly states: *"Machine Learning is introduced in Level 2, not required here"* and *"A planning scenario is NOT a Machine Learning forecast, and rooftop generation does NOT predict module sales."* Next-day kWh prediction is added separately in **Level 2**.
 
 ## How to Run & Submit
-1. **Excel (Recommended):** Open `Solution/Excel/SolarSmart Level 1 - Solution.xlsx`, fill in your Learner ID (or team roster) in `Submission Guide`, rename (e.g., `SolarSmart Level 1 - <Learner ID>.xlsx`), and upload to TrainerCentral.
-2. **Python (Alternative):** Keep all 3 files inside `Solution/Python/` in one folder, update `<ENTER YOUR LEARNER ID>` in Cell 0 of `SolarSmart Dashboard Starter.ipynb`, run **Restart & Run All**, and zip those 3 files for upload.
+1. **Excel (Recommended):** Open `Solution/Excel/SolarSmart Level 1 - 19894000011599300.xlsx` (already pre-filled with Individual entry & Learner ID `19894000011599300` on `Submission Guide`) and upload directly to TrainerCentral.
+2. **Python (Alternative):** Keep all 3 files inside `Solution/Python/` in one folder, open `SolarSmart Dashboard Starter.ipynb` (pre-filled with Individual entry & Learner ID `19894000011599300`), run **Restart & Run All**, and zip those 3 files for upload.
 
 ---
 
 ### Author & Attribution
 - **Created & Maintained by:** Aadesh Bhamare ([@aadeshbhamare](https://github.com/aadeshbhamare))
+- **Entry Type:** Individual
+- **Learner ID (TrainerCentral Unique ID):** `19894000011599300`
 - **Track:** SolarSmart India — National Solar Energy Innovation Hackathon (Level 1)
 

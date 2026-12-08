@@ -2,6 +2,9 @@
 
 Level 1 Sales & Operations Planning and Rooftop Generation Analysis for the **SolarSmart India — National Solar Energy Innovation Hackathon**.
 
+**Author:** **Aadesh Bhamare** ([@aadeshbhamare](https://github.com/aadeshbhamare))  
+**Repository:** [https://github.com/aadeshbhamare/solar_mlrepo](https://github.com/aadeshbhamare/solar_mlrepo)
+
 ## Repository Structure
 
 ```text
@@ -20,13 +23,13 @@ solar_mlrepo/
 │   └── starter/
 │       ├── SolarSmart Project Starter.xlsx
 │       └── SolarSmart Dashboard Starter.ipynb
-└── Solution/                               # Completed Level 1 solutions
-    ├── Excel/
-    │   └── SolarSmart Level 1 - Solution.xlsx
-    └── Python/
-        ├── SolarSmart Dashboard Starter.ipynb
-        ├── Solar Market and Sales Data.csv
-        └── Rooftop Solar Generation Data.csv
+├── Solution/                               # Completed Level 1 solutions
+│   ├── Excel/
+│   │   └── SolarSmart Level 1 - Solution.xlsx
+│   └── Python/
+│       ├── SolarSmart Dashboard Starter.ipynb
+│       ├── Solar Market and Sales Data.csv
+│       └── Rooftop Solar Generation Data.csv
 └── LEVEL1/                                 # HTML export & rendered output screenshots
     ├── SolarSmart Dashboard Starter.html
     ├── output_full_report_screenshot.png
@@ -48,3 +51,10 @@ solar_mlrepo/
 ## How to Run & Submit
 1. **Excel (Recommended):** Open `Solution/Excel/SolarSmart Level 1 - Solution.xlsx`, fill in your Learner ID (or team roster) in `Submission Guide`, rename (e.g., `SolarSmart Level 1 - <Learner ID>.xlsx`), and upload to TrainerCentral.
 2. **Python (Alternative):** Keep all 3 files inside `Solution/Python/` in one folder, update `<ENTER YOUR LEARNER ID>` in Cell 0 of `SolarSmart Dashboard Starter.ipynb`, run **Restart & Run All**, and zip those 3 files for upload.
+
+---
+
+### Author & Attribution
+- **Created & Maintained by:** Aadesh Bhamare ([@aadeshbhamare](https://github.com/aadeshbhamare))
+- **Track:** SolarSmart India — National Solar Energy Innovation Hackathon (Level 1)
+

@@ -321,11 +321,12 @@ kpi_card(
     style="coral" if gap_mw > 0 else "",
     warn=(gap_mw > 0),
 )
+site_avg_txt = f"{site_valid.mean():.2f} kWh/d" if len(site_valid) > 0 else "N/A (no valid days)"
 kpi_card(
     k3,
     f"{sel_site} Valid Generation",
     f"{site_valid.sum():,.1f} kWh",
-    f"{len(site_valid)}/{len(site_df)} valid days ({site_valid.mean():.2f} kWh/d)",
+    f"{len(site_valid)}/{len(site_df)} valid days ({site_avg_txt})",
     style="amber",
 )
 kpi_card(
@@ -600,9 +601,30 @@ with tab3:
     s_col1, s_col2, s_col3, s_col4 = st.columns(4)
     sim_site = s_col1.selectbox("Preset Site (Day 120)", [r["site_id"] for r in next_day_raw], index=0)
     sim_preset = next(r for r in next_day_raw if r["site_id"] == sim_site)
-    cap_in = s_col2.number_input("Installed Capacity (kW)", min_value=0.1, max_value=100.0, value=float(sim_preset["installed_capacity_kw"]), step=0.5)
-    prev_in = s_col3.number_input("Previous-Day Generation (kWh)", min_value=0.0, max_value=500.0, value=float(sim_preset["previous_day_generation_kwh"]), step=0.5)
-    cloud_in = s_col4.slider("Day-Ahead Cloud Forecast (%)", 0.0, 100.0, float(sim_preset["next_day_cloud_forecast_pct"]), 0.5)
+    cap_in = s_col2.number_input(
+        "Installed Capacity (kW)",
+        min_value=0.1,
+        max_value=100.0,
+        value=float(sim_preset["installed_capacity_kw"]),
+        step=0.5,
+        key=f"cap_{sim_site}",
+    )
+    prev_in = s_col3.number_input(
+        "Previous-Day Generation (kWh)",
+        min_value=0.0,
+        max_value=500.0,
+        value=float(sim_preset["previous_day_generation_kwh"]),
+        step=0.5,
+        key=f"prev_{sim_site}",
+    )
+    cloud_in = s_col4.slider(
+        "Day-Ahead Cloud Forecast (%)",
+        0.0,
+        100.0,
+        float(sim_preset["next_day_cloud_forecast_pct"]),
+        0.5,
+        key=f"cloud_{sim_site}",
+    )
 
     raw_est = float(m.predict(np.asarray([[cap_in, prev_in, cloud_in]], dtype=float))[0])
     disp_est = max(0.0, raw_est)
@@ -663,7 +685,12 @@ with tab3:
 # TAB 4: Scope, QA Log & Submission Checklist
 # -------------------------------------------------------------------------
 with tab4:
-    st.subheader("Data Quality Audit & Hackathon Submission Summary")
+    st.subheader("Data Quality Audit, Scope & Hackathon Submission Summary")
+    st.info(
+        "**Level 1 (Planning & QA):** 4 states across P01–P06 (`28.24 MW` sales); edited P07 scenario (`40%` conv, `126 MW/yr`, `78%` util) = `8.040 MW` sales vs. `8.190 MW` output (`-0.150 MW` buffer).  \n"
+        "**Level 2 (ML Prediction):** Single `LinearRegression` trained on `1,056` pairs (`target day <= 90`), evaluated on `354` pairs (`91–120`) with **MAE = `2.65 kWh`** vs. persistence **`4.05 kWh`**. Day-121 forecasts enforce `>= 0 kWh` and flag out-of-range inputs (`RJ02` at `91.3%` cloud).  \n"
+        "**Attribution:** Individual — **Aadesh Bhamare** | Learner Unique ID: `19894000011599300`"
+    )
     col_q1, col_q2 = st.columns(2)
     with col_q1:
         st.markdown("**Duplicate `(site_id, day_index)` Keys Removed (3)**")
